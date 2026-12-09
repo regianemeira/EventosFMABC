@@ -266,10 +266,10 @@ def team_management():
                 flash("Perfil de acesso inválido.", "error")
             else:
                 try:
-                    db.execute("INSERT INTO users(full_name, email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+                    db.execute("INSERT INTO users(full_name, email, password_hash, role, is_active, must_change_password, created_at) VALUES (?, ?, ?, ?, 1, 1, ?)",
                                (full_name, email, generate_password_hash(password), role, now_iso()))
                     db.commit()
-                    flash("Acesso criado. No primeiro login, o perfil Equipe abre diretamente Triagem e acompanhamento.", "success")
+                    flash("Acesso criado. No primeiro login, a pessoa vai criar a própria senha.", "success")
                     return redirect(url_for("team_management"))
                 except sqlite3.IntegrityError:
                     flash("Já existe um usuário cadastrado com esse e-mail.", "error")
@@ -313,9 +313,40 @@ def team_management():
             elif password != confirmation:
                 flash("A confirmação da senha não corresponde.", "error")
             else:
-                db.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(password), target_id))
+                # Senha definida por outra pessoa: o dono da conta troca no próximo acesso.
+                must_change = 0 if target_id == session.get("user_id") else 1
+                db.execute("UPDATE users SET password_hash=?, must_change_password=? WHERE id=?",
+                           (generate_password_hash(password), must_change, target_id))
                 db.commit()
-                flash("Senha redefinida. Compartilhe a nova senha por um canal seguro.", "success")
+                flash("Senha redefinida. No próximo acesso, a pessoa vai criar a própria senha." if must_change
+                      else "Sua senha foi alterada.", "success")
+
+        elif action == "bulk_create":
+            password = request.form.get("default_password", "")
+            role = request.form.get("role", "staff")
+            entries, problems = _parse_bulk_users(request.form.get("people", ""))
+            if len(password) < 6:
+                flash("A senha padrão deve ter pelo menos 6 caracteres.", "error")
+            elif role not in {"staff", "admin"}:
+                flash("Perfil de acesso inválido.", "error")
+            elif not entries and not problems:
+                flash("Cole pelo menos uma linha com nome e e-mail.", "error")
+            else:
+                existing = {row["email"].lower() for row in db.execute("SELECT email FROM users").fetchall()}
+                password_hash = generate_password_hash(password)
+                created, skipped = [], []
+                for full_name, email in entries:
+                    if email in existing:
+                        skipped.append(f"{email} — já tinha acesso")
+                        continue
+                    db.execute("INSERT INTO users(full_name, email, password_hash, role, is_active, must_change_password, created_at) VALUES (?, ?, ?, ?, 1, 1, ?)",
+                               (full_name, email, password_hash, role, now_iso()))
+                    existing.add(email)
+                    created.append(email)
+                db.commit()
+                session["team_bulk_result"] = {"created": created, "skipped": skipped + problems}
+                flash(f"{len(created)} acesso(s) criado(s) com a senha padrão. No primeiro login, cada pessoa vai criar a própria senha.",
+                      "success" if created else "error")
 
         elif action == "toggle_active":
             if not target:
@@ -345,9 +376,39 @@ def team_management():
             flash("Ação de administração não reconhecida.", "error")
         return redirect(url_for("team_management"))
 
-    users = db.execute("SELECT id, full_name, email, role, is_active, created_at FROM users ORDER BY is_active DESC, created_at, email").fetchall()
+    users = db.execute("SELECT id, full_name, email, role, is_active, must_change_password, created_at FROM users ORDER BY is_active DESC, created_at, email").fetchall()
     active_admins = db.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND is_active=1").fetchone()[0]
-    return render_template("team.html", users=users, active_admins=active_admins)
+    bulk_result = session.pop("team_bulk_result", None)
+    return render_template("team.html", users=users, active_admins=active_admins, bulk_result=bulk_result)
+
+
+BULK_USERS_LIMIT = 300
+
+
+def _parse_bulk_users(text: str):
+    """Lê linhas "Nome; e-mail" (também aceita vírgula ou tabulação, em qualquer ordem,
+    como vem de uma planilha). Devolve (pessoas válidas, linhas com problema)."""
+    entries, problems, seen = [], [], set()
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if len(lines) > BULK_USERS_LIMIT:
+        problems.append(f"Só as primeiras {BULK_USERS_LIMIT} linhas foram lidas; envie o restante em outra vez.")
+        lines = lines[:BULK_USERS_LIMIT]
+    for number, line in enumerate(lines, start=1):
+        parts = [p.strip() for p in re.split(r"[;\t,]", line) if p.strip()]
+        emails = [p for p in parts if "@" in p]
+        names = [p for p in parts if "@" not in p]
+        email = emails[0].lower() if len(emails) == 1 else ""
+        full_name = " ".join(" ".join(names).split())[:120]
+        if not email or "." not in email.split("@")[-1] or " " in email:
+            problems.append(f"Linha {number} ({line[:60]}) — e-mail não encontrado ou inválido")
+        elif not full_name:
+            problems.append(f"Linha {number} ({email}) — falta o nome")
+        elif email in seen:
+            problems.append(f"Linha {number} ({email}) — e-mail repetido na lista")
+        else:
+            seen.add(email)
+            entries.append((full_name, email))
+    return entries, problems
 
 
 # Ordem de dependência (tabela referenciada antes de quem a referencia), a mesma

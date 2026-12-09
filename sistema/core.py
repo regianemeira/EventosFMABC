@@ -755,6 +755,10 @@ def init_db() -> None:
         db.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
     if "full_name" not in user_columns:
         db.execute("ALTER TABLE users ADD COLUMN full_name TEXT")
+    # 1 = a pessoa entrou com uma senha definida pelo administrador (senha padrão
+    # ou redefinida) e precisa criar a própria senha antes de usar o sistema.
+    if "must_change_password" not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
     task_columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)").fetchall()}
     task_migrations = {"description": "TEXT", "notes": "TEXT", "template_id": "INTEGER"}
     for column, sql_type in task_migrations.items():
@@ -1176,6 +1180,10 @@ def inject_template_globals():
         "today": date.today().isoformat(),
     }
 
+PASSWORD_CHANGE_ALLOWED_ENDPOINTS = {"first_password_change", "logout"}
+MIN_PERSONAL_PASSWORD_LENGTH = 8
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -1185,7 +1193,7 @@ def login_required(view):
         # Re-check the account on every protected request so blocked/deleted accounts
         # lose access immediately on their next navigation, even with an old session.
         user = get_db().execute(
-            "SELECT id, email, role, is_active, full_name FROM users WHERE id = ?", (user_id,)
+            "SELECT id, email, role, is_active, full_name, must_change_password FROM users WHERE id = ?", (user_id,)
         ).fetchone()
         if not user or not user["is_active"]:
             session.clear()
@@ -1195,6 +1203,10 @@ def login_required(view):
         session["user_email"] = user["email"]
         session["user_role"] = user["role"]
         session["user_name"] = user["full_name"] or ""
+        # Senha padrão/redefinida pelo administrador: nada além da troca de senha
+        # (e sair) fica disponível até a pessoa criar a própria senha.
+        if user["must_change_password"] and request.endpoint not in PASSWORD_CHANGE_ALLOWED_ENDPOINTS:
+            return redirect(url_for("first_password_change"))
         return view(*args, **kwargs)
     return wrapped
 

@@ -263,7 +263,60 @@ class SistemaTest(unittest.TestCase):
         pessoa = sistema.app.test_client()
         pessoa.get("/login")
         self._post("/login", {"email": "maria.silva@fmabc.br", "password": "senha123"}, pessoa)
+        self._post("/trocar-senha", {"current_password": "senha123", "new_password": "minha-senha-1",
+                                     "confirm_password": "minha-senha-1"}, pessoa)
         self.assertIn("Maria Souza", pessoa.get("/eventos").get_data(as_text=True))
+
+    def test_inclusao_em_lote_com_troca_de_senha_no_primeiro_acesso(self):
+        lista = ("Ana Paula; ana.paula@fmabc.br\n"
+                 "bruno.reis@fmabc.br\tBruno Reis\n"      # colado de planilha, ordem invertida
+                 "Sem Email\n"
+                 "Ana Paula; ANA.PAULA@fmabc.br\n"         # repetido
+                 "admin@teste.br; Admin\n")                # já tem acesso
+        self._post("/equipe", {"action": "bulk_create", "people": lista, "default_password": "padrao2026",
+                               "role": "staff"})
+        pagina = self.client.get("/equipe").get_data(as_text=True)
+        self.assertIn("2 acesso(s) criado(s)", pagina)
+        self.assertIn("e-mail repetido", pagina)
+        self.assertIn("já tinha acesso", pagina)
+        self.assertIn("Aguardando primeiro acesso", pagina)
+        with sistema.app.app_context():
+            db = sistema.get_db()
+            bruno = db.execute("SELECT full_name, role, must_change_password FROM users WHERE email='bruno.reis@fmabc.br'").fetchone()
+        self.assertEqual((bruno["full_name"], bruno["role"], bruno["must_change_password"]), ("Bruno Reis", "staff", 1))
+
+        pessoa = sistema.app.test_client()
+        pessoa.get("/login")
+        resposta = self._post("/login", {"email": "bruno.reis@fmabc.br", "password": "padrao2026"}, pessoa)
+        self.assertTrue(resposta.headers["Location"].endswith("/trocar-senha"))
+        # Nenhuma outra página abre antes da troca.
+        for caminho in ("/eventos", "/agenda", "/painel"):
+            r = pessoa.get(caminho)
+            if r.status_code == 302:
+                self.assertTrue(r.headers["Location"].endswith("/trocar-senha"), caminho)
+        # Recusas: senha atual errada, curta, igual à padrão, confirmação diferente.
+        for dados in ({"current_password": "errada", "new_password": "nova-senha-1", "confirm_password": "nova-senha-1"},
+                      {"current_password": "padrao2026", "new_password": "curta", "confirm_password": "curta"},
+                      {"current_password": "padrao2026", "new_password": "padrao2026", "confirm_password": "padrao2026"},
+                      {"current_password": "padrao2026", "new_password": "nova-senha-1", "confirm_password": "outra-senha"}):
+            self._post("/trocar-senha", dados, pessoa)
+            self.assertEqual(pessoa.get("/eventos").status_code, 302)
+        sistema._ATTEMPTS.clear()
+        self._post("/trocar-senha", {"current_password": "padrao2026", "new_password": "nova-senha-1",
+                                     "confirm_password": "nova-senha-1"}, pessoa)
+        self.assertEqual(pessoa.get("/eventos").status_code, 200)
+        # A senha padrão deixou de funcionar; a nova funciona.
+        outro = sistema.app.test_client(); outro.get("/login")
+        self.assertEqual(self._post("/login", {"email": "bruno.reis@fmabc.br", "password": "padrao2026"}, outro).status_code, 200)
+        r = self._post("/login", {"email": "bruno.reis@fmabc.br", "password": "nova-senha-1"}, outro)
+        self.assertFalse(r.headers["Location"].endswith("/trocar-senha"))
+        # Redefinição pelo administrador volta a exigir a troca.
+        with sistema.app.app_context():
+            bruno_id = sistema.get_db().execute("SELECT id FROM users WHERE email='bruno.reis@fmabc.br'").fetchone()["id"]
+        self._post("/equipe", {"action": "change_password", "user_id": str(bruno_id),
+                               "new_password": "redefinida1", "confirm_password": "redefinida1"})
+        self.assertTrue(outro.get("/eventos").headers["Location"].endswith("/trocar-senha"))
+        sistema._ATTEMPTS.clear()
 
     def test_chat_do_manual_limita_perguntas_quando_ia_ligada(self):
         visitante = sistema.app.test_client()

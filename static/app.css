@@ -1237,3 +1237,14 @@ html.nav-collapsed .logout-button{justify-content:center!important;width:48px;pa
 .calendar-heading-actions{display:flex;gap:8px;flex-wrap:wrap}.general-activity-form{padding-top:20px}.general-activity-form small{font-size:calc(9px * var(--fmabc-font-scale,1))}.general-activity-actions{flex-direction:row!important}.general-activity-delete{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid #e8eee9}.general-activity-delete small{font-size:calc(9px * var(--fmabc-font-scale,1))}
 .team-email{display:block;font-size:calc(10px * var(--fmabc-font-scale,1));color:#6d7e73;margin-top:2px;overflow-wrap:anywhere}.team-missing-name{display:block;font-size:calc(10px * var(--fmabc-font-scale,1));color:#a0661a;margin-top:2px}
 .team-dialog{border:none;border-radius:var(--radius);padding:0;width:calc(100% - 32px);max-width:440px;background:#fff;color:var(--ink);box-shadow:0 25px 60px rgba(20,45,70,.25)}.team-dialog::backdrop{background:rgba(17,45,73,.45);backdrop-filter:blur(1px)}.team-dialog-form{padding:22px 24px 22px}.team-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}.team-dialog-head h2{margin:0;font-size:calc(17px * var(--fmabc-font-scale,1));color:var(--ink)}.team-dialog-head p{margin:4px 0 0;font-size:calc(11px * var(--fmabc-font-scale,1));color:var(--muted);overflow-wrap:anywhere}.team-dialog-close{border:0;background:transparent;font-size:24px;line-height:1;color:var(--muted);padding:2px 6px;border-radius:8px;cursor:pointer}.team-dialog-close:hover{background:#eef3ef;color:var(--ink)}.team-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}@media(max-width:480px){.team-dialog-actions{flex-direction:column-reverse}.team-dialog-actions .btn{width:100%}}
+
+/* Troca obrigatória de senha no primeiro acesso */
+.password-change-wrap{display:flex;justify-content:center;padding:32px 0}
+.password-change-card{width:100%;max-width:440px}
+.password-change-logout{margin:12px 0 0;text-align:center}
+.password-change-logout .link-button{border:none;background:none;color:var(--muted, #667);font-weight:600;cursor:pointer;text-decoration:underline;padding:4px}
+.team-status-pending{display:block;margin-top:2px;color:#9a6200;font-weight:700;font-size:calc(11px * var(--fmabc-font-scale, 1))}
+.team-bulk-panel{margin-top:18px}
+.team-bulk-panel textarea{min-height:150px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(12px * var(--fmabc-font-scale, 1))}
+.team-bulk-result{margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--panel-soft, #f4f7f5);font-size:calc(12px * var(--fmabc-font-scale, 1))}
+.team-bulk-result ul{margin:6px 0 0;padding-left:18px}

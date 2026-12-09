@@ -408,6 +408,8 @@ def login():
             session["user_role"] = user["role"]
             session["user_name"] = user["full_name"] or ""
             session["_csrf"] = secrets.token_urlsafe(32)
+            if user["must_change_password"]:
+                return redirect(url_for("first_password_change"))
             # Staff accounts always start in triage, including when a stale `next`
             # parameter points to another page. Administrators may continue to the
             # requested internal page when the URL is local and safe.
@@ -421,6 +423,43 @@ def login():
             _register_attempt(key)
         flash("E-mail ou senha inválidos.", "error")
     return render_template("login.html")
+
+
+@app.route("/trocar-senha", methods=["GET", "POST"])
+@login_required
+def first_password_change():
+    """Troca obrigatória no primeiro acesso (ou após redefinição pelo administrador)."""
+    db = get_db()
+    user = db.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+    if not user["must_change_password"]:
+        return redirect(_default_login_destination(user["role"]))
+    if request.method == "POST":
+        current = request.form.get("current_password", "")
+        password = request.form.get("new_password", "")
+        confirmation = request.form.get("confirm_password", "")
+        limit_key = f"password-change:{user['id']}"
+        if _too_many_attempts(limit_key, 5):
+            flash("Muitas tentativas sem sucesso. Aguarde 15 minutos e tente novamente.", "error")
+            return render_template("password_change.html"), 429
+        if not check_password_hash(user["password_hash"], current):
+            _register_attempt(limit_key)
+            flash("A senha atual não confere. Use a senha que você recebeu.", "error")
+        elif len(password) < MIN_PERSONAL_PASSWORD_LENGTH:
+            flash(f"A nova senha deve ter pelo menos {MIN_PERSONAL_PASSWORD_LENGTH} caracteres.", "error")
+        elif password != confirmation:
+            flash("A confirmação não corresponde à nova senha.", "error")
+        elif check_password_hash(user["password_hash"], password):
+            flash("A nova senha precisa ser diferente da senha recebida.", "error")
+        else:
+            db.execute("UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?",
+                       (generate_password_hash(password), user["id"]))
+            db.commit()
+            _clear_attempts(limit_key)
+            # Novo token de formulário depois da troca de credencial.
+            session["_csrf"] = secrets.token_urlsafe(32)
+            flash("Senha criada com sucesso. Bem-vindo(a) ao sistema!", "success")
+            return redirect(_default_login_destination(user["role"]))
+    return render_template("password_change.html")
 
 
 @app.post("/logout")

@@ -13,8 +13,26 @@
       <label for="new-password">Senha inicial</label><input id="new-password" type="password" name="password" minlength="6" autocomplete="new-password" placeholder="Mínimo de 6 caracteres" required>
       <label for="new-role">Perfil de acesso</label><select id="new-role" name="role"><option value="staff">Equipe — triagem e eventos</option><option value="admin">Administrador — inclui gestão de acessos</option></select>
       <button class="btn btn-primary btn-wide" type="submit">Criar acesso <span>→</span></button>
-      <p class="form-hint">Contas de equipe abrem diretamente a tela Triagem e acompanhamento no primeiro login. Compartilhe a senha inicial por um canal seguro.</p>
+      <p class="form-hint">No primeiro login, a pessoa cria a própria senha antes de usar o sistema. Compartilhe a senha inicial por um canal seguro.</p>
     </form>
+    <div class="team-bulk-panel">
+      <div class="panel-heading"><div><h2>Incluir vários colaboradores</h2><p>Todos recebem a mesma senha padrão e trocam no primeiro acesso.</p></div></div>
+      {% if bulk_result %}
+      <div class="team-bulk-result">
+        <strong>{{ bulk_result.created|length }} acesso(s) criado(s)</strong>
+        {% if bulk_result.skipped %}<div>Não incluídos:</div><ul>{% for item in bulk_result.skipped %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% endif %}
+      <form class="stack-form team-form" method="post">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="bulk_create">
+        <label for="bulk-people">Nome e e-mail (um por linha)</label>
+        <textarea id="bulk-people" name="people" required placeholder="Maria Souza; maria.souza@fmabc.br&#10;João Lima; joao.lima@fmabc.br"></textarea>
+        <label for="bulk-password">Senha padrão</label><input id="bulk-password" type="password" name="default_password" minlength="6" autocomplete="new-password" placeholder="Mínimo de 6 caracteres" required>
+        <label for="bulk-role">Perfil de acesso</label><select id="bulk-role" name="role"><option value="staff">Equipe — triagem e eventos</option><option value="admin">Administrador — inclui gestão de acessos</option></select>
+        <button class="btn btn-primary btn-wide" type="submit">Incluir colaboradores <span>→</span></button>
+        <p class="form-hint">Pode colar direto de uma planilha (colunas Nome e E-mail). Quem já tem acesso é ignorado.</p>
+      </form>
+    </div>
   </section>
   <section class="panel team-list-panel">
     <div class="panel-heading"><div><h2>Acessos cadastrados</h2><p>{{ users|length }} usuário(s) cadastrados · {{ active_admins }} administrador(es) ativo(s).</p></div><span class="count-label">USUÁRIOS</span></div>
@@ -23,7 +41,7 @@
       {% set self_user = user.id == session.get('user_id') %}
       {% set last_active_admin = user.role == 'admin' and user.is_active and active_admins <= 1 %}
       <tr>
-        <td>{% if user.full_name %}<span class="table-main">{{ user.full_name }}</span><span class="team-email">{{ user.email }}</span>{% else %}<span class="table-main">{{ user.email }}</span><span class="team-missing-name">Nome não cadastrado</span>{% endif %}<span class="team-status-label {% if user.is_active %}team-status-active{% else %}team-status-blocked{% endif %}">{{ 'Ativo' if user.is_active else 'Bloqueado' }}{% if self_user %} · Você{% endif %}</span></td>
+        <td>{% if user.full_name %}<span class="table-main">{{ user.full_name }}</span><span class="team-email">{{ user.email }}</span>{% else %}<span class="table-main">{{ user.email }}</span><span class="team-missing-name">Nome não cadastrado</span>{% endif %}<span class="team-status-label {% if user.is_active %}team-status-active{% else %}team-status-blocked{% endif %}">{{ 'Ativo' if user.is_active else 'Bloqueado' }}{% if self_user %} · Você{% endif %}</span>{% if user.must_change_password %}<span class="team-status-pending">Aguardando primeiro acesso</span>{% endif %}</td>
         <td><span class="status-pill {% if user.role == 'admin' %}status-green{% else %}status-blue{% endif %}">{{ 'Administrador' if user.role == 'admin' else 'Equipe' }}</span></td>
         <td class="date-cell">{{ user.created_at[:10] }}</td>
         <td class="team-actions-cell">
@@ -59,7 +77,7 @@
         <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="change_password"><input type="hidden" name="user_id" value="{{ user.id }}">
         <label for="pw-{{ user.id }}">Nova senha</label><input id="pw-{{ user.id }}" type="password" name="new_password" minlength="6" autocomplete="new-password" placeholder="Mínimo de 6 caracteres" required>
         <label for="pw-confirm-{{ user.id }}">Confirmar senha</label><input id="pw-confirm-{{ user.id }}" type="password" name="confirm_password" minlength="6" autocomplete="new-password" required>
-        <p class="form-hint">A senha atual não é exibida; ela será substituída pela nova. Compartilhe a nova senha por um canal seguro.</p>
+        <p class="form-hint">A senha atual não é exibida; ela será substituída pela nova. No próximo acesso, a pessoa vai criar a própria senha.</p>
         <div class="team-dialog-actions"><button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button><button class="btn btn-primary" type="submit">Redefinir senha</button></div>
       </form>
     </dialog>
