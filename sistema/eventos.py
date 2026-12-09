@@ -322,7 +322,7 @@ def _log_triage_changes(db, event, status, priority, owner) -> None:
 def _active_internal_users(db):
     """Accounts that may be assigned as an internal event owner."""
     return db.execute(
-        "SELECT id, email, role FROM users WHERE is_active = 1 ORDER BY email COLLATE NOCASE"
+        "SELECT id, email, role, full_name FROM users WHERE is_active = 1 ORDER BY COALESCE(NULLIF(full_name, ''), email) COLLATE NOCASE"
     ).fetchall()
 
 

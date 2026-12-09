@@ -76,7 +76,7 @@
       {% endif %}
     </nav>
     <div class="sidebar-bottom">
-      <div class="user-mini" title="{{ session.get('user_email') }}"><span class="avatar">{{ (session.get('user_email') or 'E')[0]|upper }}</span><span class="user-info"><strong>Equipe de Eventos</strong><small>{{ session.get('user_email') }}</small></span></div>
+      <div class="user-mini" title="{{ session.get('user_email') }}"><span class="avatar">{{ (session.get('user_name') or session.get('user_email') or 'E')[0]|upper }}</span><span class="user-info"><strong>{{ session.get('user_name') or 'Equipe de Eventos' }}</strong><small>{{ session.get('user_email') }}</small></span></div>
       <form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="logout-button" type="submit" title="Sair do sistema">{{ icon('logout') }}<span class="nav-label">Sair do sistema</span></button></form>
     </div>
   </aside>

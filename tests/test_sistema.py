@@ -238,6 +238,33 @@ class SistemaTest(unittest.TestCase):
         self.assertNotIn("Vestibular 2100", self.client.get("/agenda/geral?year=2099&month=7").get_data(as_text=True))
         self.assertEqual(self.client.get(f"/agenda/geral/atividades/{atividade_id}").status_code, 404)
 
+    def test_nome_da_pessoa_no_cadastro_de_acesso(self):
+        # Sem nome: recusado.
+        self._post("/equipe", {"action": "create", "full_name": "  ", "email": "sem.nome@fmabc.br",
+                               "password": "senha123", "role": "staff"})
+        # Com nome: criado, espaços extras removidos.
+        self._post("/equipe", {"action": "create", "full_name": "  Maria   da Silva ", "email": "maria.silva@fmabc.br",
+                               "password": "senha123", "role": "staff"})
+        with sistema.app.app_context():
+            db = sistema.get_db()
+            self.assertIsNone(db.execute("SELECT id FROM users WHERE email='sem.nome@fmabc.br'").fetchone())
+            maria = db.execute("SELECT id, full_name FROM users WHERE email='maria.silva@fmabc.br'").fetchone()
+        self.assertEqual(maria["full_name"], "Maria da Silva")
+        pagina = self.client.get("/equipe").get_data(as_text=True)
+        self.assertIn("Maria da Silva", pagina)
+        self.assertIn("Nome completo", pagina)
+        # O nome aparece na lista de responsáveis da triagem.
+        self.assertIn("Maria da Silva (maria.silva@fmabc.br)", self.client.get("/eventos/1").get_data(as_text=True))
+        # Edição do nome.
+        self._post("/equipe", {"action": "update", "user_id": str(maria["id"]), "full_name": "Maria Souza",
+                               "email": "maria.silva@fmabc.br", "role": "staff"})
+        self.assertIn("Maria Souza", self.client.get("/equipe").get_data(as_text=True))
+        # Ao entrar, o nome aparece no menu lateral.
+        pessoa = sistema.app.test_client()
+        pessoa.get("/login")
+        self._post("/login", {"email": "maria.silva@fmabc.br", "password": "senha123"}, pessoa)
+        self.assertIn("Maria Souza", pessoa.get("/eventos").get_data(as_text=True))
+
     def test_chat_do_manual_limita_perguntas_quando_ia_ligada(self):
         visitante = sistema.app.test_client()
         visitante.get("/manual")

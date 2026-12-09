@@ -8,6 +8,7 @@
     <div class="panel-heading"><div><h2>Novo acesso</h2><p>Cada integrante deve utilizar sua própria conta.</p></div></div>
     <form class="stack-form team-form" method="post">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="create">
+      <label for="new-name">Nome completo</label><input id="new-name" name="full_name" maxlength="120" placeholder="Nome e sobrenome" required autocomplete="off">
       <label for="new-email">E-mail institucional</label><input id="new-email" type="email" name="email" placeholder="nome@fmabc.br" required autocomplete="off">
       <label for="new-password">Senha inicial</label><input id="new-password" type="password" name="password" minlength="6" autocomplete="new-password" placeholder="Mínimo de 6 caracteres" required>
       <label for="new-role">Perfil de acesso</label><select id="new-role" name="role"><option value="staff">Equipe — triagem e eventos</option><option value="admin">Administrador — inclui gestão de acessos</option></select>
@@ -22,7 +23,7 @@
       {% set self_user = user.id == session.get('user_id') %}
       {% set last_active_admin = user.role == 'admin' and user.is_active and active_admins <= 1 %}
       <tr>
-        <td><span class="table-main">{{ user.email }}</span><span class="team-status-label {% if user.is_active %}team-status-active{% else %}team-status-blocked{% endif %}">{{ 'Ativo' if user.is_active else 'Bloqueado' }}{% if self_user %} · Você{% endif %}</span></td>
+        <td>{% if user.full_name %}<span class="table-main">{{ user.full_name }}</span><span class="team-email">{{ user.email }}</span>{% else %}<span class="table-main">{{ user.email }}</span><span class="team-missing-name">Nome não cadastrado</span>{% endif %}<span class="team-status-label {% if user.is_active %}team-status-active{% else %}team-status-blocked{% endif %}">{{ 'Ativo' if user.is_active else 'Bloqueado' }}{% if self_user %} · Você{% endif %}</span></td>
         <td><span class="status-pill {% if user.role == 'admin' %}status-green{% else %}status-blue{% endif %}">{{ 'Administrador' if user.role == 'admin' else 'Equipe' }}</span></td>
         <td class="date-cell">{{ user.created_at[:10] }}</td>
         <td class="team-actions-cell">
@@ -30,6 +31,7 @@
             <details class="team-action-details"><summary class="btn btn-secondary btn-small">Editar dados</summary>
               <div class="team-action-popover"><form method="post" class="stack-form team-mini-form">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="update"><input type="hidden" name="user_id" value="{{ user.id }}">
+                <label for="edit-name-{{ user.id }}">Nome completo</label><input id="edit-name-{{ user.id }}" name="full_name" maxlength="120" value="{{ user.full_name or '' }}" placeholder="Nome e sobrenome" required>
                 <label for="edit-email-{{ user.id }}">E-mail institucional</label><input id="edit-email-{{ user.id }}" type="email" name="email" value="{{ user.email }}" required>
                 <label for="edit-role-{{ user.id }}">Perfil</label><select id="edit-role-{{ user.id }}" name="role"><option value="staff" {% if user.role == 'staff' %}selected{% endif %}>Equipe — triagem e eventos</option><option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Administrador</option></select>
                 <button class="btn btn-primary btn-wide" type="submit">Salvar cadastro</button>

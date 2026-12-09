@@ -406,6 +406,7 @@ def login():
             session["user_id"] = user["id"]
             session["user_email"] = user["email"]
             session["user_role"] = user["role"]
+            session["user_name"] = user["full_name"] or ""
             session["_csrf"] = secrets.token_urlsafe(32)
             # Staff accounts always start in triage, including when a stale `next`
             # parameter points to another page. Administrators may continue to the

@@ -753,6 +753,8 @@ def init_db() -> None:
     user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)").fetchall()}
     if "is_active" not in user_columns:
         db.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+    if "full_name" not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN full_name TEXT")
     task_columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)").fetchall()}
     task_migrations = {"description": "TEXT", "notes": "TEXT", "template_id": "INTEGER"}
     for column, sql_type in task_migrations.items():
@@ -1183,7 +1185,7 @@ def login_required(view):
         # Re-check the account on every protected request so blocked/deleted accounts
         # lose access immediately on their next navigation, even with an old session.
         user = get_db().execute(
-            "SELECT id, email, role, is_active FROM users WHERE id = ?", (user_id,)
+            "SELECT id, email, role, is_active, full_name FROM users WHERE id = ?", (user_id,)
         ).fetchone()
         if not user or not user["is_active"]:
             session.clear()
@@ -1192,6 +1194,7 @@ def login_required(view):
         # Apply role/email changes immediately to sessions that are already open.
         session["user_email"] = user["email"]
         session["user_role"] = user["role"]
+        session["user_name"] = user["full_name"] or ""
         return view(*args, **kwargs)
     return wrapped
 

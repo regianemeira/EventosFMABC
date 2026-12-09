@@ -252,10 +252,13 @@ def team_management():
         target = db.execute("SELECT * FROM users WHERE id = ?", (target_id,)).fetchone() if target_id else None
 
         if action == "create":
+            full_name = " ".join((request.form.get("full_name") or "").split())[:120]
             email = request.form.get("email", "").strip().lower()
             password = request.form.get("password", "")
             role = request.form.get("role", "staff")
-            if "@" not in email or "." not in email.split("@")[-1]:
+            if not full_name:
+                flash("Informe o nome da pessoa.", "error")
+            elif "@" not in email or "." not in email.split("@")[-1]:
                 flash("Informe um e-mail válido.", "error")
             elif len(password) < 6:
                 flash("A senha deve ter pelo menos 6 caracteres.", "error")
@@ -263,8 +266,8 @@ def team_management():
                 flash("Perfil de acesso inválido.", "error")
             else:
                 try:
-                    db.execute("INSERT INTO users(email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, 1, ?)",
-                               (email, generate_password_hash(password), role, now_iso()))
+                    db.execute("INSERT INTO users(full_name, email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+                               (full_name, email, generate_password_hash(password), role, now_iso()))
                     db.commit()
                     flash("Acesso criado. No primeiro login, o perfil Equipe abre diretamente Triagem e acompanhamento.", "success")
                     return redirect(url_for("team_management"))
@@ -275,9 +278,12 @@ def team_management():
             if not target:
                 flash("Usuário não encontrado.", "error")
             else:
+                full_name = " ".join((request.form.get("full_name") or "").split())[:120]
                 email = (request.form.get("email") or "").strip().lower()
                 role = request.form.get("role", "staff")
-                if "@" not in email or "." not in email.split("@")[-1]:
+                if not full_name:
+                    flash("Informe o nome da pessoa.", "error")
+                elif "@" not in email or "." not in email.split("@")[-1]:
                     flash("Informe um e-mail válido.", "error")
                 elif role not in {"staff", "admin"}:
                     flash("Perfil de acesso inválido.", "error")
@@ -287,11 +293,12 @@ def team_management():
                     flash("Não é possível retirar o perfil do último administrador ativo.", "error")
                 else:
                     try:
-                        db.execute("UPDATE users SET email=?, role=? WHERE id=?", (email, role, target_id))
+                        db.execute("UPDATE users SET full_name=?, email=?, role=? WHERE id=?", (full_name, email, role, target_id))
                         db.commit()
                         if target_id == session.get("user_id"):
                             session["user_email"] = email
                             session["user_role"] = role
+                            session["user_name"] = full_name
                         flash("Cadastro do usuário atualizado.", "success")
                     except sqlite3.IntegrityError:
                         flash("Já existe outro usuário com esse e-mail.", "error")
@@ -338,7 +345,7 @@ def team_management():
             flash("Ação de administração não reconhecida.", "error")
         return redirect(url_for("team_management"))
 
-    users = db.execute("SELECT id, email, role, is_active, created_at FROM users ORDER BY is_active DESC, created_at, email").fetchall()
+    users = db.execute("SELECT id, full_name, email, role, is_active, created_at FROM users ORDER BY is_active DESC, created_at, email").fetchall()
     active_admins = db.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND is_active=1").fetchone()[0]
     return render_template("team.html", users=users, active_admins=active_admins)
 
