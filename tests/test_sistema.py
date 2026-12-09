@@ -185,6 +185,32 @@ class SistemaTest(unittest.TestCase):
         self.assertIn("Mensagem confirmada", corpos)
         self.assertNotIn("Mensagem sem confirmar", corpos)
 
+    def test_calendario_de_eventos_e_calendario_geral(self):
+        with sistema.app.app_context():
+            data = sistema.get_db().execute("SELECT start_date FROM events WHERE id=1").fetchone()[0]
+        ano, mes = int(data[:4]), int(data[5:7])
+        de_eventos = lambda: self.client.get(f"/agenda?year={ano}&month={mes}").get_data(as_text=True)
+        geral = lambda: self.client.get(f"/agenda/geral?year={ano}&month={mes}").get_data(as_text=True)
+        # Padrão: aparece nos dois calendários.
+        self.assertIn("Evento de teste", de_eventos())
+        self.assertIn("Evento de teste", geral())
+        detalhe = self.client.get("/eventos/1").get_data(as_text=True)
+        self.assertIn("Em qual calendário este item aparece?", detalhe)
+        # Marcado como geral: sai do calendário de eventos e continua no geral.
+        self._post("/eventos/1/calendario", {"calendar_scope": "geral"})
+        self.assertNotIn("Evento de teste", de_eventos())
+        self.assertIn("Evento de teste", geral())
+        with sistema.app.app_context():
+            registro = sistema.get_db().execute(
+                "SELECT summary FROM event_change_log WHERE event_id=1 AND kind='calendario' ORDER BY id DESC"
+            ).fetchone()
+        self.assertIn("Calendário geral", registro[0])
+        # Valor inválido é recusado.
+        self.assertEqual(self._post("/eventos/1/calendario", {"calendar_scope": "outro"}).status_code, 400)
+        # Volta para o calendário de eventos.
+        self._post("/eventos/1/calendario", {"calendar_scope": "eventos"})
+        self.assertIn("Evento de teste", de_eventos())
+
     def test_chat_do_manual_limita_perguntas_quando_ia_ligada(self):
         visitante = sistema.app.test_client()
         visitante.get("/manual")

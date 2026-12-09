@@ -148,6 +148,11 @@ def _cleanup_import_previews(max_age_hours: int = 24) -> None:
         except OSError:
             pass
 
+CALENDAR_SCOPES = {
+    "eventos": "Calendário de eventos",
+    "geral": "Calendário geral",
+}
+
 STATUS_LABELS = {
     "recebido": "Solicitação recebida",
     "em_triagem": "Em triagem",
@@ -723,6 +728,9 @@ def init_db() -> None:
         "cost_center": "TEXT",
         "additional_info": "TEXT",
         "event_type_other": "TEXT",
+        # Em qual agenda o evento aparece: "eventos" (agenda de eventos e geral)
+        # ou "geral" (só na agenda geral da instituição).
+        "calendar_scope": "TEXT NOT NULL DEFAULT 'eventos'",
     }
     for column, sql_type in migrations.items():
         if column not in existing_columns:
@@ -819,7 +827,7 @@ ATTACHMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".ppt
 ATTACHMENT_CATEGORIES = ["Autorização / ofício", "Contrato / proposta", "Nota fiscal / recibo", "Arte / divulgação",
                          "Programação / roteiro", "Lista de presença", "Fotos", "Enviado pelo solicitante", "Outro"]
 
-TIMELINE_KINDS = {"criacao": "Solicitação", "status": "Status", "edicao": "Edição", "comentario": "Comentário",
+TIMELINE_KINDS = {"criacao": "Solicitação", "status": "Status", "calendario": "Calendário", "edicao": "Edição", "comentario": "Comentário",
                   "anexo": "Anexo", "encerramento": "Encerramento", "mensagem_solicitante": "Mensagem do solicitante",
                   "mensagem_equipe": "Resposta ao solicitante"}
 

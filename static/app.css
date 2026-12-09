@@ -1225,3 +1225,12 @@ html.nav-collapsed .logout-button{justify-content:center!important;width:48px;pa
 .collaborator-add-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .collaborator-add-form select,.collaborator-add-form input{flex:1 1 200px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font-size:calc(12.5px * var(--fmabc-font-scale,1))}
 .collaborator-add-form button{flex:0 0 auto}
+
+/* Calendário de eventos x calendário geral */
+.calendar-scope-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.calendar-scope-tabs a{padding:8px 14px;border:1px solid #d5e2d9;border-radius:20px;background:#fff;color:#2c5e55;font-size:calc(11px * var(--fmabc-font-scale,1));font-weight:700;text-decoration:none}.calendar-scope-tabs a:hover{background:#f3f8f4}.calendar-scope-tabs a.is-active{background:#2c5e55;border-color:#2c5e55;color:#fff}
+.calendar-chip-general{border-left-color:#5b7fa6;background:#edf2f8;color:#26405c}.calendar-chip-general>span{color:#3f638a}.calendar-chip-general>small{color:#64788f}
+.calendar-legend .legend-scope-events{color:#286a46;background:#eaf5ee;border-left:3px solid #4b9c6d}.calendar-legend .legend-scope-general{color:#26405c;background:#edf2f8;border-left:3px solid #5b7fa6}
+.calendar-scope-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;margin:0 0 16px}.calendar-scope-panel strong{font-size:calc(12px * var(--fmabc-font-scale,1));color:#234635}.calendar-scope-panel p{margin:4px 0 0;font-size:calc(10px * var(--fmabc-font-scale,1));color:#6d7e73}
+.calendar-scope-switch{display:inline-flex;padding:3px;border:1px solid #d5e2d9;border-radius:22px;background:#f4f7f4}.calendar-scope-switch button{border:0;background:transparent;padding:7px 14px;border-radius:18px;font:inherit;font-size:calc(11px * var(--fmabc-font-scale,1));font-weight:700;color:#4d6255;cursor:pointer}.calendar-scope-switch button:hover{color:#2c5e55}.calendar-scope-switch button.is-active{background:#2c5e55;color:#fff}
+@media(max-width:680px){.calendar-scope-switch{width:100%}.calendar-scope-switch button{flex:1}}
+@media print{.calendar-scope-tabs,.calendar-scope-panel{display:none!important}}

@@ -50,9 +50,16 @@ def _pending_department_confirmations(limit=12):
         COALESCE(u.due_date,e.start_date),e.start_date,d.name LIMIT ?""", (date.today().isoformat(), limit)).fetchall()
 
 
-@app.get("/agenda")
-@login_required
-def institutional_calendar():
+def _calendar_scope_of(event) -> str:
+    keys = event.keys() if hasattr(event, "keys") else []
+    scope = event["calendar_scope"] if "calendar_scope" in keys else None
+    return scope if scope in CALENDAR_SCOPES else "eventos"
+
+
+def _render_calendar(scope: str):
+    """Agenda mensal. "eventos" mostra só os eventos marcados para o calendário de
+    eventos; "geral" mostra tudo o que acontece na instituição (os dois tipos).
+    Conflitos de espaço sempre consideram todos os itens, porque o espaço é o mesmo."""
     today = date.today()
     try:
         year = int(request.args.get("year", str(today.year))); month = int(request.args.get("month", str(today.month)))
@@ -61,8 +68,11 @@ def institutional_calendar():
         year, month = today.year, today.month
     month_start = date(year, month, 1)
     month_end = date(year + (month == 12), 1 if month == 12 else month + 1, 1) - timedelta(days=1)
+    scope_filter = " AND COALESCE(calendar_scope,'eventos')='eventos'" if scope == "eventos" else ""
     events = [dict(r) for r in get_db().execute("""SELECT * FROM events WHERE status<>'cancelado'
-        AND start_date<=? AND COALESCE(NULLIF(end_date,''),start_date)>=? ORDER BY start_date,start_time,title""", (month_end.isoformat(), month_start.isoformat())).fetchall()]
+        AND start_date<=? AND COALESCE(NULLIF(end_date,''),start_date)>=?""" + scope_filter + """ ORDER BY start_date,start_time,title""", (month_end.isoformat(), month_start.isoformat())).fetchall()]
+    for item in events:
+        item["calendar_scope"] = _calendar_scope_of(item)
     by_day={}
     for item in events:
         start, end = _event_date_bounds(item)
@@ -74,7 +84,36 @@ def institutional_calendar():
     conflicts=_find_schedule_conflicts(get_db().execute("SELECT * FROM events WHERE status<>'cancelado' AND start_date<=? AND COALESCE(NULLIF(end_date,''),start_date)>=? ORDER BY start_date,start_time", ((month_end+timedelta(days=1)).isoformat(),(month_start-timedelta(days=1)).isoformat())).fetchall())
     month_blocks = get_db().execute("""SELECT b.*, v.name AS venue_name FROM venue_blocks b JOIN venues v ON v.id=b.venue_id
         WHERE b.start_date<=? AND b.end_date>=? ORDER BY b.start_date, v.name""", (month_end.isoformat(), month_start.isoformat())).fetchall()
-    return render_template("agenda.html", month_blocks=month_blocks, year=year, month=month, today=today, years=list(range(max(2024,year-2),min(2100,year+5)+1)), weeks=weeks, events_by_day=by_day, conflicts=conflicts, critical_tasks=_critical_task_rows(10), pending_confirmations=_pending_department_confirmations(10), month_names=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"])
+    return render_template("agenda.html", calendar_scope=scope, month_blocks=month_blocks, year=year, month=month, today=today, years=list(range(max(2024,year-2),min(2100,year+5)+1)), weeks=weeks, events_by_day=by_day, conflicts=conflicts, critical_tasks=_critical_task_rows(10), pending_confirmations=_pending_department_confirmations(10), month_names=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"])
+
+
+@app.get("/agenda")
+@login_required
+def institutional_calendar():
+    return _render_calendar("eventos")
+
+
+@app.get("/agenda/geral")
+@login_required
+def general_calendar():
+    return _render_calendar("geral")
+
+
+@app.post("/eventos/<int:event_id>/calendario")
+@login_required
+def update_event_calendar(event_id):
+    event = get_event_or_404(event_id)
+    scope = request.form.get("calendar_scope", "")
+    if scope not in CALENDAR_SCOPES:
+        abort(400)
+    if _calendar_scope_of(event) != scope:
+        db = get_db()
+        db.execute("UPDATE events SET calendar_scope=?, updated_at=? WHERE id=?", (scope, now_iso(), event_id))
+        log_event(db, event_id, "calendario", f"Calendário: {CALENDAR_SCOPES[_calendar_scope_of(event)]} → {CALENDAR_SCOPES[scope]}")
+        db.commit()
+        flash("O evento agora aparece só no calendário geral." if scope == "geral"
+              else "O evento agora aparece no calendário de eventos e no calendário geral.", "success")
+    return redirect(url_for("event_detail", event_id=event_id))
 
 
 @app.route("/eventos/<int:event_id>/roteiro", methods=["GET","POST"])
