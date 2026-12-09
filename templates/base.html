@@ -53,7 +53,7 @@
     ('home', 'Visão geral', url_for('dashboard'), ep == 'dashboard'),
     ('events', 'Eventos', url_for('events_list'), ep in ['events_list', 'triage_queue', 'update_event_status', 'event_detail', 'event_checklist', 'edit_event', 'finalize_event', 'event_run_sheet', 'event_budget', 'event_incidents']),
     ('check', 'Checklists', url_for('consolidated_checklist'), ep in ['consolidated_checklist', 'checklist_templates']),
-    ('calendar', 'Agenda', url_for('institutional_calendar'), ep in ['institutional_calendar', 'general_calendar']),
+    ('calendar', 'Agenda', url_for('institutional_calendar'), ep in ['institutional_calendar', 'general_calendar', 'new_general_activity', 'edit_general_activity']),
     ('mail', 'Comunicação', url_for('communication_center'), ep in ['communication_center', 'save_communication_department', 'save_event_department_update', 'generate_communication_batch', 'communication_batch_detail', 'update_communication_batch', 'send_communication_batch', 'register_manual_communication_batch', 'preview_agenda_import', 'confirm_agenda_import', 'email_center']),
     ('chart', 'Relatórios', url_for('event_reports'), ep in ['event_reports', 'export_annual_report', 'budget_comparison_report']),
     ('book', 'Manual de Eventos', url_for('manual_center'), ep == 'manual_center'),

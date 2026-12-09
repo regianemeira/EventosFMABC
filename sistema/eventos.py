@@ -73,6 +73,14 @@ def _render_calendar(scope: str):
         AND start_date<=? AND COALESCE(NULLIF(end_date,''),start_date)>=?""" + scope_filter + """ ORDER BY start_date,start_time,title""", (month_end.isoformat(), month_start.isoformat())).fetchall()]
     for item in events:
         item["calendar_scope"] = _calendar_scope_of(item)
+        item["kind"] = "evento"
+    if scope == "geral":
+        for row in get_db().execute("""SELECT * FROM general_activities WHERE start_date<=? AND end_date>=?
+            ORDER BY start_date,start_time,title""", (month_end.isoformat(), month_start.isoformat())).fetchall():
+            item = dict(row)
+            item.update(kind="atividade", calendar_scope="geral", venue=item.get("location"))
+            events.append(item)
+        events.sort(key=lambda e: (e.get("start_date") or "", e.get("start_time") or "", e.get("title") or ""))
     by_day={}
     for item in events:
         start, end = _event_date_bounds(item)
@@ -114,6 +122,87 @@ def update_event_calendar(event_id):
         flash("O evento agora aparece só no calendário geral." if scope == "geral"
               else "O evento agora aparece no calendário de eventos e no calendário geral.", "success")
     return redirect(url_for("event_detail", event_id=event_id))
+
+
+def _general_activity_from_form(form):
+    """Valida o formulário de atividade geral. Retorna (dados, erro)."""
+    title = (form.get("title") or "").strip()
+    start_date = normalize_date(form.get("start_date"))
+    if not title:
+        return None, "Informe o nome da atividade."
+    if not start_date:
+        return None, "Informe uma data de início válida."
+    end_date, end_error = _validate_end_date(start_date, form.get("end_date"))
+    if end_error:
+        return None, end_error
+    start_time = (form.get("start_time") or "").strip() or None
+    end_time = (form.get("end_time") or "").strip() or None
+    if (start_time and start_time not in TIME_OPTION_VALUES) or (end_time and end_time not in TIME_OPTION_VALUES):
+        return None, "Escolha os horários nas opções disponíveis."
+    if end_time and not start_time:
+        return None, "Informe o horário de início antes do horário de término."
+    if start_time and end_time and end_date == start_date and _time_to_minutes(end_time) <= _time_to_minutes(start_time):
+        return None, "O horário de término precisa ser posterior ao horário de início."
+    return {
+        "title": title[:180], "start_date": start_date, "end_date": end_date,
+        "start_time": start_time, "end_time": end_time,
+        "location": (form.get("location") or "").strip()[:180] or None,
+        "responsible": (form.get("responsible") or "").strip()[:180] or None,
+        "notes": (form.get("notes") or "").strip()[:2000] or None,
+    }, None
+
+
+def _calendar_month_args(day: str | None):
+    return {"year": int(day[:4]), "month": int(day[5:7])} if day else {}
+
+
+@app.route("/agenda/geral/atividades/nova", methods=["GET", "POST"])
+@login_required
+def new_general_activity():
+    """Lança direto no calendário geral uma atividade que não passa pelo Setor de
+    Eventos (vestibular, reunião de conselho, feriado, manutenção etc.)."""
+    form = request.form if request.method == "POST" else {"start_date": request.args.get("data") or ""}
+    if request.method == "POST":
+        data, error = _general_activity_from_form(request.form)
+        if error:
+            flash(error, "error")
+        else:
+            db = get_db(); now = now_iso()
+            db.execute("""INSERT INTO general_activities(title,start_date,end_date,start_time,end_time,location,responsible,notes,created_by,created_at,updated_at)
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                       (data["title"], data["start_date"], data["end_date"], data["start_time"], data["end_time"], data["location"],
+                        data["responsible"], data["notes"], session.get("user_email"), now, now))
+            db.commit()
+            flash("Atividade lançada no calendário geral.", "success")
+            return redirect(url_for("general_calendar", **_calendar_month_args(data["start_date"])))
+    return render_template("general_activity_form.html", activity=None, form=form)
+
+
+@app.route("/agenda/geral/atividades/<int:activity_id>", methods=["GET", "POST"])
+@login_required
+def edit_general_activity(activity_id):
+    db = get_db()
+    activity = db.execute("SELECT * FROM general_activities WHERE id=?", (activity_id,)).fetchone()
+    if not activity:
+        abort(404)
+    if request.method == "POST":
+        if request.form.get("action") == "delete":
+            db.execute("DELETE FROM general_activities WHERE id=?", (activity_id,))
+            db.commit()
+            flash("Atividade removida do calendário geral.", "success")
+            return redirect(url_for("general_calendar", **_calendar_month_args(activity["start_date"])))
+        data, error = _general_activity_from_form(request.form)
+        if error:
+            flash(error, "error")
+            return render_template("general_activity_form.html", activity=activity, form=request.form)
+        db.execute("""UPDATE general_activities SET title=?,start_date=?,end_date=?,start_time=?,end_time=?,location=?,responsible=?,notes=?,updated_at=?
+                      WHERE id=?""",
+                   (data["title"], data["start_date"], data["end_date"], data["start_time"], data["end_time"], data["location"],
+                    data["responsible"], data["notes"], now_iso(), activity_id))
+        db.commit()
+        flash("Atividade atualizada.", "success")
+        return redirect(url_for("general_calendar", **_calendar_month_args(data["start_date"])))
+    return render_template("general_activity_form.html", activity=activity, form=dict(activity))
 
 
 @app.route("/eventos/<int:event_id>/roteiro", methods=["GET","POST"])

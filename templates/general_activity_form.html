@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar atividade geral' if activity else 'Nova atividade geral' }}{% endblock %}
+{% block content %}
+{% set back_month = (form.get('start_date') or '')[:7] %}
+<a class="back-link" href="{{ url_for('general_calendar', year=back_month[:4], month=back_month[5:7]|int) if back_month|length == 7 else url_for('general_calendar') }}">← Calendário geral</a>
+<div class="page-heading"><div><div class="eyebrow">CALENDÁRIO GERAL</div><h1>{{ 'Editar atividade geral' if activity else 'Nova atividade geral' }}</h1><p>Atividades da instituição que não passam pelo Setor de Eventos, como vestibular, reuniões de conselho, feriados ou manutenções. Elas aparecem só no calendário geral e não entram na triagem nem nos relatórios de eventos.</p></div></div>
+<section class="panel">
+  <form method="post" class="run-sheet-add-form general-activity-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="run-sheet-wide"><label for="ga-title">Atividade *</label><input id="ga-title" name="title" required maxlength="180" value="{{ form.get('title') or '' }}" placeholder="Ex.: Vestibular — aplicação de provas"></div>
+    <div><label for="ga-start-date">Data de início *</label><input id="ga-start-date" type="date" name="start_date" required value="{{ form.get('start_date') or '' }}"></div>
+    <div><label for="ga-end-date">Data de término</label><input id="ga-end-date" type="date" name="end_date" value="{{ form.get('end_date') if form.get('end_date') and form.get('end_date') != form.get('start_date') else '' }}"><small class="muted">Deixe em branco se for um dia só.</small></div>
+    <div><label for="ga-start-time">Horário de início</label><select id="ga-start-time" name="start_time"><option value="">Dia inteiro / a definir</option>{% for value, label in time_options %}<option value="{{ value }}" {% if form.get('start_time') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="ga-end-time">Horário de término</label><select id="ga-end-time" name="end_time"><option value="">—</option>{% for value, label in time_options %}<option value="{{ value }}" {% if form.get('end_time') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="ga-location">Local</label><input id="ga-location" name="location" maxlength="180" list="ga-venues" value="{{ form.get('location') or '' }}" placeholder="Escolha um espaço ou digite"><datalist id="ga-venues">{% for venue in venue_options %}{% if venue != 'Outro' %}<option value="{{ venue }}">{% endif %}{% endfor %}</datalist></div>
+    <div><label for="ga-responsible">Responsável</label><input id="ga-responsible" name="responsible" maxlength="180" value="{{ form.get('responsible') or '' }}" placeholder="Pessoa ou setor"></div>
+    <div class="run-sheet-wide"><label for="ga-notes">Observações</label><textarea id="ga-notes" name="notes" rows="3" maxlength="2000">{{ form.get('notes') or '' }}</textarea></div>
+    <div class="run-sheet-wide general-activity-actions"><button class="btn btn-primary" type="submit">{{ 'Salvar alterações' if activity else 'Lançar no calendário geral' }}</button></div>
+  </form>
+  {% if activity %}
+  <form method="post" class="general-activity-delete" onsubmit="return confirm('Remover esta atividade do calendário geral?')"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="delete"><button class="btn btn-quiet" type="submit">Remover atividade</button><small class="muted">Lançada por {{ activity.created_by or 'equipe' }} em {{ activity.created_at[:10] }}.</small></form>
+  {% endif %}
+</section>
+{% endblock %}

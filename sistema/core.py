@@ -619,6 +619,21 @@ CREATE TABLE IF NOT EXISTS venue_blocks (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_venue_blocks_dates ON venue_blocks(start_date, end_date);
+CREATE TABLE IF NOT EXISTS general_activities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    start_time TEXT,
+    end_time TEXT,
+    location TEXT,
+    responsible TEXT,
+    notes TEXT,
+    created_by TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_general_activities_dates ON general_activities(start_date, end_date);
 CREATE TABLE IF NOT EXISTS event_attachments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,

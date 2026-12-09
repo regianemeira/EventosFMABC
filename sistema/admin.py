@@ -355,7 +355,7 @@ _FULL_DUMP_TABLES = [
     "event_custom_field_values", "event_budget_quotes", "event_change_log",
     "event_messages", "venues", "venue_blocks", "event_attachments", "employees",
     "work_entries", "time_off_entries", "event_collaborators", "email_outbox",
-    "info_requests", "reminder_log", "app_settings", "task_notes",
+    "info_requests", "reminder_log", "app_settings", "task_notes", "general_activities",
 ]
 
 

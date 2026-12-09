@@ -211,6 +211,33 @@ class SistemaTest(unittest.TestCase):
         self._post("/eventos/1/calendario", {"calendar_scope": "eventos"})
         self.assertIn("Evento de teste", de_eventos())
 
+    def test_atividade_geral_direto_no_calendario_geral(self):
+        self.assertEqual(self.client.get("/agenda/geral/atividades/nova").status_code, 200)
+        # Validação: término antes do início é recusado e nada é gravado.
+        self._post("/agenda/geral/atividades/nova", {"title": "Atividade inválida", "start_date": "2099-07-10",
+                                                      "start_time": "10h00", "end_time": "09h00"})
+        self._post("/agenda/geral/atividades/nova", {"title": "Vestibular 2100", "start_date": "2099-07-10",
+                                                      "end_date": "2099-07-11", "start_time": "08h00", "end_time": "12h00",
+                                                      "location": "Salão Nobre", "responsible": "Secretaria"})
+        with sistema.app.app_context():
+            linhas = sistema.get_db().execute("SELECT id, title, end_date FROM general_activities").fetchall()
+        self.assertEqual([r["title"] for r in linhas], ["Vestibular 2100"])
+        atividade_id = linhas[0]["id"]
+        self.assertEqual(linhas[0]["end_date"], "2099-07-11")
+        # Aparece no calendário geral, nos dois dias, e não no calendário de eventos.
+        geral = self.client.get("/agenda/geral?year=2099&month=7").get_data(as_text=True)
+        self.assertEqual(geral.count(f'href="/agenda/geral/atividades/{atividade_id}"'), 2)
+        self.assertNotIn("Vestibular 2100", self.client.get("/agenda?year=2099&month=7").get_data(as_text=True))
+        # Não entra na lista de eventos.
+        self.assertNotIn("Vestibular 2100", self.client.get("/eventos?aba=todos").get_data(as_text=True))
+        # Edição e remoção.
+        self.assertIn("Vestibular 2100", self.client.get(f"/agenda/geral/atividades/{atividade_id}").get_data(as_text=True))
+        self._post(f"/agenda/geral/atividades/{atividade_id}", {"title": "Vestibular 2100 — 2ª fase", "start_date": "2099-07-10"})
+        self.assertIn("2ª fase", self.client.get("/agenda/geral?year=2099&month=7").get_data(as_text=True))
+        self._post(f"/agenda/geral/atividades/{atividade_id}", {"action": "delete"})
+        self.assertNotIn("Vestibular 2100", self.client.get("/agenda/geral?year=2099&month=7").get_data(as_text=True))
+        self.assertEqual(self.client.get(f"/agenda/geral/atividades/{atividade_id}").status_code, 404)
+
     def test_chat_do_manual_limita_perguntas_quando_ia_ligada(self):
         visitante = sistema.app.test_client()
         visitante.get("/manual")
