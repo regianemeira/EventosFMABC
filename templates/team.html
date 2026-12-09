@@ -28,23 +28,8 @@
         <td class="date-cell">{{ user.created_at[:10] }}</td>
         <td class="team-actions-cell">
           <div class="team-actions">
-            <details class="team-action-details"><summary class="btn btn-secondary btn-small">Editar dados</summary>
-              <div class="team-action-popover"><form method="post" class="stack-form team-mini-form">
-                <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="update"><input type="hidden" name="user_id" value="{{ user.id }}">
-                <label for="edit-name-{{ user.id }}">Nome completo</label><input id="edit-name-{{ user.id }}" name="full_name" maxlength="120" value="{{ user.full_name or '' }}" placeholder="Nome e sobrenome" required>
-                <label for="edit-email-{{ user.id }}">E-mail institucional</label><input id="edit-email-{{ user.id }}" type="email" name="email" value="{{ user.email }}" required>
-                <label for="edit-role-{{ user.id }}">Perfil</label><select id="edit-role-{{ user.id }}" name="role"><option value="staff" {% if user.role == 'staff' %}selected{% endif %}>Equipe — triagem e eventos</option><option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Administrador</option></select>
-                <button class="btn btn-primary btn-wide" type="submit">Salvar cadastro</button>
-              </form></div>
-            </details>
-            <details class="team-action-details"><summary class="btn btn-secondary btn-small">Senha</summary>
-              <div class="team-action-popover"><form method="post" class="stack-form team-mini-form">
-                <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="change_password"><input type="hidden" name="user_id" value="{{ user.id }}">
-                <label for="pw-{{ user.id }}">Nova senha</label><input id="pw-{{ user.id }}" type="password" name="new_password" minlength="6" autocomplete="new-password" placeholder="Mínimo de 6 caracteres" required>
-                <label for="pw-confirm-{{ user.id }}">Confirmar senha</label><input id="pw-confirm-{{ user.id }}" type="password" name="confirm_password" minlength="6" autocomplete="new-password" required>
-                <button class="btn btn-primary btn-wide" type="submit">Redefinir senha</button><p class="form-hint">A senha não é exibida; será substituída pela nova.</p>
-              </form></div>
-            </details>
+            <button type="button" class="btn btn-secondary btn-small" data-open-dialog="edit-user-{{ user.id }}">Editar dados</button>
+            <button type="button" class="btn btn-secondary btn-small" data-open-dialog="password-user-{{ user.id }}">Senha</button>
             <form method="post" class="inline-action-form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="toggle_active"><input type="hidden" name="user_id" value="{{ user.id }}">
               <button class="btn btn-secondary btn-small" type="submit" {% if self_user or last_active_admin %}disabled title="Esta ação não pode ser aplicada a esta conta."{% endif %}>{{ 'Desbloquear' if not user.is_active else 'Bloquear' }}</button>
             </form>
@@ -57,7 +42,47 @@
       </tr>
       {% else %}<tr><td colspan="4"><div class="empty-state"><h3>Nenhum acesso cadastrado</h3></div></td></tr>{% endfor %}
     </tbody></table></div>
+    {% for user in users %}
+    <dialog id="edit-user-{{ user.id }}" class="team-dialog" aria-labelledby="edit-user-title-{{ user.id }}">
+      <form method="post" class="stack-form team-dialog-form">
+        <div class="team-dialog-head"><div><h2 id="edit-user-title-{{ user.id }}">Editar dados</h2><p>{{ user.full_name or user.email }}</p></div><button type="button" class="team-dialog-close" data-close-dialog aria-label="Fechar">×</button></div>
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="update"><input type="hidden" name="user_id" value="{{ user.id }}">
+        <label for="edit-name-{{ user.id }}">Nome completo</label><input id="edit-name-{{ user.id }}" name="full_name" maxlength="120" value="{{ user.full_name or '' }}" placeholder="Nome e sobrenome" required>
+        <label for="edit-email-{{ user.id }}">E-mail institucional</label><input id="edit-email-{{ user.id }}" type="email" name="email" value="{{ user.email }}" required>
+        <label for="edit-role-{{ user.id }}">Perfil</label><select id="edit-role-{{ user.id }}" name="role"><option value="staff" {% if user.role == 'staff' %}selected{% endif %}>Equipe — triagem e eventos</option><option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Administrador — inclui gestão de acessos</option></select>
+        <div class="team-dialog-actions"><button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button><button class="btn btn-primary" type="submit">Salvar cadastro</button></div>
+      </form>
+    </dialog>
+    <dialog id="password-user-{{ user.id }}" class="team-dialog" aria-labelledby="password-user-title-{{ user.id }}">
+      <form method="post" class="stack-form team-dialog-form">
+        <div class="team-dialog-head"><div><h2 id="password-user-title-{{ user.id }}">Redefinir senha</h2><p>{{ user.full_name or user.email }}{% if user.full_name %} · {{ user.email }}{% endif %}</p></div><button type="button" class="team-dialog-close" data-close-dialog aria-label="Fechar">×</button></div>
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="change_password"><input type="hidden" name="user_id" value="{{ user.id }}">
+        <label for="pw-{{ user.id }}">Nova senha</label><input id="pw-{{ user.id }}" type="password" name="new_password" minlength="6" autocomplete="new-password" placeholder="Mínimo de 6 caracteres" required>
+        <label for="pw-confirm-{{ user.id }}">Confirmar senha</label><input id="pw-confirm-{{ user.id }}" type="password" name="confirm_password" minlength="6" autocomplete="new-password" required>
+        <p class="form-hint">A senha atual não é exibida; ela será substituída pela nova. Compartilhe a nova senha por um canal seguro.</p>
+        <div class="team-dialog-actions"><button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button><button class="btn btn-primary" type="submit">Redefinir senha</button></div>
+      </form>
+    </dialog>
+    {% endfor %}
     <div class="team-security-note"><strong>Proteção de acesso</strong><span>Contas bloqueadas perdem acesso na próxima requisição. O sistema impede bloquear ou excluir a própria conta e protege o último administrador ativo.</span></div>
   </section>
 </div>
+<script>
+(function () {
+  document.querySelectorAll('[data-open-dialog]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var dialog = document.getElementById(button.getAttribute('data-open-dialog'));
+      if (!dialog || typeof dialog.showModal !== 'function') return;
+      dialog.showModal();
+      var first = dialog.querySelector('input:not([type=hidden]), select');
+      if (first) first.focus();
+    });
+  });
+  document.querySelectorAll('.team-dialog').forEach(function (dialog) {
+    dialog.querySelectorAll('[data-close-dialog]').forEach(function (b) { b.addEventListener('click', function () { dialog.close(); }); });
+    // Clique fora da janela fecha.
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+  });
+})();
+</script>
 {% endblock %}
