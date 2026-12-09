@@ -1248,3 +1248,14 @@ html.nav-collapsed .logout-button{justify-content:center!important;width:48px;pa
 .team-bulk-panel textarea{min-height:150px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(12px * var(--fmabc-font-scale, 1))}
 .team-bulk-result{margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--panel-soft, #f4f7f5);font-size:calc(12px * var(--fmabc-font-scale, 1))}
 .team-bulk-result ul{margin:6px 0 0;padding-left:18px}
+
+/* Visão geral: itens do calendário geral com cor própria */
+.featured-event-card.featured-event-general{background:linear-gradient(145deg,#2c7a72 0%,#1d5753 100%);border-color:#1d5753}
+.featured-event-card.featured-event-general:hover{border-color:#7cc4b8}
+.featured-event-card.featured-event-general .featured-event-label{color:#bfeee5}
+.featured-event-card.featured-event-general .featured-date strong{background:#e3f5f1;color:#18504b}
+.featured-event-card.featured-event-general .featured-countdown{background:#e3f5f1;color:#1d5753}
+.featured-event-card.featured-event-general .featured-event-body p{color:#d9efeb}
+.upcoming-item-refresh.upcoming-item-general{border-left:3px solid #2c7a72}
+.upcoming-item-general .calendar-chip{background:#e3f5f1;color:#18504b}
+.upcoming-general-tag{display:inline-block;align-self:flex-start;width:auto;margin:3px 0 2px;padding:1px 7px;border-radius:999px;background:#e3f5f1;color:#1d5753;font-style:normal;font-size:calc(9px * var(--fmabc-font-scale, 1));font-weight:800;vertical-align:middle}

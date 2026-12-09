@@ -205,11 +205,19 @@ class SistemaTest(unittest.TestCase):
                 "SELECT summary FROM event_change_log WHERE event_id=1 AND kind='calendario' ORDER BY id DESC"
             ).fetchone()
         self.assertIn("Calendário geral", registro[0])
+        # Na visão geral, o item do calendário geral tem nome e cor próprios.
+        painel = self.client.get("/").get_data(as_text=True)
+        self.assertIn("featured-event-general", painel)
+        self.assertIn("CALENDÁRIO GERAL", painel)
+        self.assertNotIn("EVENTO 1", painel)
         # Valor inválido é recusado.
         self.assertEqual(self._post("/eventos/1/calendario", {"calendar_scope": "outro"}).status_code, 400)
         # Volta para o calendário de eventos.
         self._post("/eventos/1/calendario", {"calendar_scope": "eventos"})
         self.assertIn("Evento de teste", de_eventos())
+        painel = self.client.get("/").get_data(as_text=True)
+        self.assertIn("EVENTO 1", painel)
+        self.assertNotIn("featured-event-general", painel)
 
     def test_atividade_geral_direto_no_calendario_geral(self):
         self.assertEqual(self.client.get("/agenda/geral/atividades/nova").status_code, 200)
