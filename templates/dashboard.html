@@ -38,12 +38,12 @@
   <div class="featured-events-grid">
     {% set ns = namespace(n=0) %}
     {% for event in upcoming[:3] %}
-    {% set is_general = (event.calendar_scope or 'eventos') == 'geral' %}
+    {% set is_general = event.is_general %}
     {% if not is_general %}{% set ns.n = ns.n + 1 %}{% endif %}
-    <a class="featured-event-card{% if is_general %} featured-event-general{% endif %}" data-event-date="{{ event.start_date }}" href="{{ url_for('event_detail', event_id=event.id) }}">
+    <a class="featured-event-card{% if is_general %} featured-event-general{% endif %}" data-event-date="{{ event.start_date }}" href="{{ event.href }}">
       <div class="featured-event-top"><span class="featured-date"><strong>{{ event.start_date[8:10] }}</strong><small>{{ event.start_date[5:7] }}/{{ event.start_date[:4] }}</small></span><span class="featured-countdown" data-event-countdown>Calculando</span></div>
-      <div class="featured-event-body"><span class="featured-event-label">{% if is_general %}CALENDÁRIO GERAL{% else %}EVENTO {{ ns.n }}{% endif %}</span><h3>{{ event.title }}</h3><p><span>◷</span> {{ event.start_time or 'Horário a definir' }}{% if event.end_time %} – {{ event.end_time }}{% endif %}</p><p><span>⌖</span> {{ event.venue or 'Local a definir' }}</p></div>
-      <div class="featured-event-footer"><span class="status-pill {{ status_classes.get(event.status, 'status-gray') }}">{{ status_labels.get(event.status, event.status) }}</span><span class="featured-event-link">Abrir evento <b>↗</b></span></div>
+      <div class="featured-event-body"><span class="featured-event-label">{% if is_general %}CALENDÁRIO GERAL{% else %}EVENTO {{ ns.n }}{% endif %}</span><h3>{{ event.title }}</h3><p><span>◷</span> {{ event.start_time or ('Dia inteiro' if event.kind == 'atividade' else 'Horário a definir') }}{% if event.end_time %} – {{ event.end_time }}{% endif %}</p><p><span>⌖</span> {{ event.venue or 'Local a definir' }}</p></div>
+      <div class="featured-event-footer">{% if event.kind == 'atividade' %}<span class="status-pill status-gray">Atividade geral</span><span class="featured-event-link">Abrir atividade <b>↗</b></span>{% else %}<span class="status-pill {{ status_classes.get(event.status, 'status-gray') }}">{{ status_labels.get(event.status, event.status) }}</span><span class="featured-event-link">Abrir evento <b>↗</b></span>{% endif %}</div>
     </a>
     {% endfor %}
   </div>
@@ -78,9 +78,9 @@
     {% if upcoming %}
     <div class="upcoming-list upcoming-list-refresh">
       {% for event in upcoming[3:] %}
-      <a class="upcoming-item upcoming-item-refresh{% if (event.calendar_scope or 'eventos') == 'geral' %} upcoming-item-general{% endif %}" data-event-date="{{ event.start_date }}" href="{{ url_for('event_detail', event_id=event.id) }}">
+      <a class="upcoming-item upcoming-item-refresh{% if event.is_general %} upcoming-item-general{% endif %}" data-event-date="{{ event.start_date }}" href="{{ event.href }}">
         <div class="calendar-chip"><strong>{{ event.start_date[8:10] }}</strong><small>{{ event.start_date[5:7] }}/{{ event.start_date[:4] }}</small></div>
-        <div class="upcoming-copy"><strong>{{ event.title }}</strong>{% if (event.calendar_scope or 'eventos') == 'geral' %}<em class="upcoming-general-tag">Calendário geral</em>{% endif %}<span>{{ event.start_time or 'Horário a definir' }}{% if event.end_time %} – {{ event.end_time }}{% endif %} <i>·</i> {{ event.venue or 'Local a definir' }}</span><small><span class="status-dot {{ status_classes.get(event.status, 'status-gray') }}"></span>{{ status_labels.get(event.status, event.status) }}</small></div>
+        <div class="upcoming-copy"><strong>{{ event.title }}</strong>{% if event.is_general %}<em class="upcoming-general-tag">Calendário geral</em>{% endif %}<span>{{ event.start_time or ('Dia inteiro' if event.kind == 'atividade' else 'Horário a definir') }}{% if event.end_time %} – {{ event.end_time }}{% endif %} <i>·</i> {{ event.venue or 'Local a definir' }}</span><small>{% if event.kind == 'atividade' %}<span class="status-dot status-gray"></span>Atividade geral{% else %}<span class="status-dot {{ status_classes.get(event.status, 'status-gray') }}"></span>{{ status_labels.get(event.status, event.status) }}{% endif %}</small></div>
         <div class="upcoming-countdown" data-event-countdown>Calculando</div><span class="row-arrow">→</span>
       </a>
       {% endfor %}

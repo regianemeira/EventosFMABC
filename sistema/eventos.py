@@ -256,6 +256,34 @@ def event_incidents(event_id):
     return render_template("event_incidents.html",event=event,incidents=incidents,categories=categories,incident_statuses=statuses,counts=counts)
 
 
+def _dashboard_upcoming(db, today: str, limit: int) -> list[dict]:
+    """Próximos compromissos da visão geral: eventos e atividades do calendário geral,
+    juntos e em ordem de data/horário."""
+    items = []
+    for row in db.execute(
+        "SELECT * FROM events WHERE start_date >= ? AND status NOT IN ('cancelado', 'realizado', 'encerrado') ORDER BY start_date LIMIT ?",
+        (today, limit),
+    ).fetchall():
+        item = dict(row)
+        item.update(kind="evento", href=url_for("event_detail", event_id=row["id"]),
+                    is_general=(row["calendar_scope"] or "eventos") == "geral")
+        items.append(item)
+    for row in db.execute(
+        "SELECT * FROM general_activities WHERE start_date >= ? ORDER BY start_date, start_time LIMIT ?", (today, limit)
+    ).fetchall():
+        items.append({
+            "kind": "atividade", "id": row["id"], "title": row["title"], "start_date": row["start_date"],
+            "start_time": row["start_time"], "end_time": row["end_time"], "venue": row["location"],
+            "status": None, "is_general": True,
+            "href": url_for("edit_general_activity", activity_id=row["id"]),
+        })
+    def order(item):
+        minutes = _time_to_minutes(item["start_time"]) if item["start_time"] else None
+        return (item["start_date"], -1 if minutes is None else minutes)
+    items.sort(key=order)
+    return items[:limit]
+
+
 @app.get("/")
 @login_required
 def dashboard():
@@ -264,10 +292,7 @@ def dashboard():
     total = sum(counts.values())
     pending = counts.get("recebido", 0) + counts.get("em_triagem", 0) + counts.get("aguardando_informacoes", 0)
     active = counts.get("aprovado", 0) + counts.get("em_planejamento", 0)
-    upcoming = db.execute(
-        "SELECT * FROM events WHERE start_date >= ? AND status NOT IN ('cancelado', 'realizado', 'encerrado') ORDER BY start_date LIMIT 6",
-        (date.today().isoformat(),),
-    ).fetchall()
+    upcoming = _dashboard_upcoming(db, date.today().isoformat(), 6)
     recent = db.execute("SELECT * FROM events ORDER BY created_at DESC LIMIT 7").fetchall()
     future_events = db.execute("SELECT * FROM events WHERE status NOT IN ('cancelado','realizado','encerrado') AND start_date >= ? ORDER BY start_date LIMIT 100", (date.today().isoformat(),)).fetchall()
     schedule_conflicts = _find_schedule_conflicts(future_events)

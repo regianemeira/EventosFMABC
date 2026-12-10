@@ -238,6 +238,12 @@ class SistemaTest(unittest.TestCase):
         self.assertNotIn("Vestibular 2100", self.client.get("/agenda?year=2099&month=7").get_data(as_text=True))
         # Não entra na lista de eventos.
         self.assertNotIn("Vestibular 2100", self.client.get("/eventos?aba=todos").get_data(as_text=True))
+        # Aparece na visão geral, depois do evento (que é antes), como item do calendário geral.
+        painel = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Vestibular 2100", painel)
+        self.assertIn(f'href="/agenda/geral/atividades/{atividade_id}"', painel)
+        self.assertLess(painel.index("Evento de teste"), painel.index("Vestibular 2100"))
+        self.assertIn("Atividade geral", painel)
         # Edição e remoção.
         self.assertIn("Vestibular 2100", self.client.get(f"/agenda/geral/atividades/{atividade_id}").get_data(as_text=True))
         self._post(f"/agenda/geral/atividades/{atividade_id}", {"title": "Vestibular 2100 — 2ª fase", "start_date": "2099-07-10"})
